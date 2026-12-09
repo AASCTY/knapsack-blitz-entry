@@ -24,19 +24,28 @@ def capacity_dp(items, capacity, total_value):
 
 
 def value_dp(items, capacity, total_value):
-    # Track the lightest feasible subset for each total value.
+    # Pack the minimum weight for each exact value into separate fields.
+    # Even an unreachable weight plus one item stays below the guard bit.
     unreachable = capacity + 1
-    lightest = [0] + [unreachable] * total_value
-    reached = 0
+    width = (capacity + unreachable).bit_length() + 1
+    mask = (1 << (width * (total_value + 1))) - 1
+    units = mask // ((1 << width) - 1)
+    guard = 1 << (width - 1)
+    guards = units * guard
+    lightest = (units - 1) * unreachable
     for weight, value in items:
-        for previous in range(reached, -1, -1):
-            new_weight = lightest[previous] + weight
-            target = previous + value
-            if new_weight < lightest[target]:
-                lightest[target] = new_weight
-                if target > reached:
-                    reached = target
-    return reached
+        shift = width * value
+        # Fill the shifted-out low fields with a weight too large to use.
+        low_fields = (1 << shift) - 1
+        candidate = ((lightest + units * weight) << shift) & mask
+        candidate |= low_fields ^ (guards & low_fields)
+        heavier = ((lightest | guards) - candidate) & guards
+        select = heavier - (heavier >> (width - 1))
+        lightest ^= (lightest ^ candidate) & select
+
+    # A guard bit is clear exactly when that field's weight fits.
+    feasible = guards ^ (((lightest | guards) - units * unreachable) & guards)
+    return (feasible.bit_length() - 1) // width
 
 
 def frontier(items, capacity):
