@@ -26,6 +26,8 @@ def capacity_dp(items, capacity, total_value):
 def value_dp(items, capacity, total_value):
     # Pack the minimum weight for each exact value into separate fields.
     # Even an unreachable weight plus one item stays below the guard bit.
+    value_unit = gcd(*(value for _, value in items)) or 1
+    total_value //= value_unit
     unreachable = capacity + 1
     width = (capacity + unreachable).bit_length() + 1
     mask = (1 << (width * (total_value + 1))) - 1
@@ -34,7 +36,7 @@ def value_dp(items, capacity, total_value):
     guards = units * guard
     lightest = (units - 1) * unreachable
     for weight, value in items:
-        shift = width * value
+        shift = width * (value // value_unit)
         # Fill the shifted-out low fields with a weight too large to use.
         low_fields = (1 << shift) - 1
         candidate = ((lightest + units * weight) << shift) & mask
@@ -45,7 +47,7 @@ def value_dp(items, capacity, total_value):
 
     # A guard bit is clear exactly when that field's weight fits.
     feasible = guards ^ (((lightest | guards) - units * unreachable) & guards)
-    return (feasible.bit_length() - 1) // width
+    return ((feasible.bit_length() - 1) // width) * value_unit
 
 
 def frontier(items, capacity):
